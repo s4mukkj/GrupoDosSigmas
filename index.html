@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grupo dos Sigmas – Ano Novo 2027</title>
+<meta name="claude:search" content="Site de Ano Novo 2027 do Grupo dos Sigmas, preto, branco e dourado com fogos animados. Tem contagem regressiva, regras, votação de campeonato e link do grupo no WhatsApp.">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--g:#e3b64a;--w:#fff;--k:#000;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit;margin:0}
+body{background:var(--k);color:var(--w);font:16px/1.55 Outfit,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:relative;max-width:680px;margin:auto;padding:0 16px 48px;text-align:center}
+header{min-height:80vh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px}
+h1,h2{font-family:Limelight,Georgia,serif;font-weight:400;color:var(--g);line-height:1.1}
+h1{font-size:clamp(3rem,17vw,6.5rem)}
+h2{font-size:1.8rem;margin:56px 0 16px}
+header svg{width:130px;fill:var(--g)}
+.emoji{font-size:2.4rem}
+#tempo{display:flex;gap:8px;justify-content:center;width:100%}
+#tempo div{flex:1;max-width:110px;border:1px solid var(--g);border-radius:60px 60px 4px 4px;padding:14px 0 8px;background:#000c}
+#tempo b{display:block;font:2rem Limelight,serif;color:var(--g)}
+a.zap,button{font:600 1rem Outfit,system-ui,sans-serif;border:1px solid var(--g);border-radius:40px;padding:12px 18px;background:#000d;color:var(--w);cursor:pointer;text-decoration:none}
+a.zap,button[aria-pressed=true]{background:var(--g);color:var(--k)}
+:focus-visible{outline:3px solid var(--w);outline-offset:2px}
+ul{list-style:none;padding:0;text-align:left;background:#000c}
+li{padding:11px 0;border-bottom:1px solid #e3b64a55}
+.voto{display:block;width:100%;margin-bottom:10px;text-align:left}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+<header>
+<svg viewBox="0 0 100 60" aria-label="Coroa dourada"><path d="M8 48 3 10l25 19L50 3l22 26 25-19-5 38zM9 52h82v7H9z"/></svg>
+<h1>Grupo dos Sigmas</h1>
+<p class="emoji">🗿🍷</p>
+<p>Ano Novo 2027</p>
+<a class="zap" href="https://chat.whatsapp.com/CK2cAJguZpw7VzNTFNDLvg" target="_blank" rel="noopener">Entrar no grupo do WhatsApp</a>
+</header>
+<h2>Falta pouco pra 2027</h2>
+<div id="tempo" role="timer"></div>
+<h2>Regras</h2>
+<ul>
+<li>🤝 Não xingar os outros.</li>
+<li>🚫 Não fazer spam.</li>
+<li>🌙 Não falar muito tarde nem muito cedo.</li>
+<li>🔨 Quem desobedecer vai ser banido.</li>
+</ul>
+<h2>Votação do campeonato 🎮</h2>
+<div id="votos"></div>
+<p id="status" role="status">Carregando votação…</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const alvo=new Date(2027,0,1);
+function conta(){
+  let s=Math.max(0,Math.floor((alvo-Date.now())/1000));
+  if(!s){$('tempo').textContent='🎆 Feliz 2027! 🎆';return}
+  $('tempo').innerHTML=[[s/86400,'dias'],[s/3600%24,'horas'],[s/60%60,'min'],[s%60,'seg']].map(([v,n])=>`<div><b>${String(Math.floor(v)).padStart(2,'0')}</b>${n}</div>`).join('');
+}
+conta();setInterval(conta,1000);
+
+let db=null,uid=null,votos=[];
+
+const OP=['Roblox','Brawlhalla','Outro'];
+function placar(){
+  const meu=votos.find(v=>v.id===uid);
+  OP.forEach((o,i)=>{const b=$('votos').children[i],n=votos.filter(v=>v.op===o).length;b.textContent=`${o}: ${n} ${n===1?'voto':'votos'}`;b.setAttribute('aria-pressed',meu?.op===o);b.disabled=!uid});
+}
+OP.forEach(o=>{const b=document.createElement('button');b.className='voto';b.textContent=o;b.disabled=true;b.onclick=async()=>{try{await db.doc('votos/'+uid).set({op:o});$('status').textContent='Voto salvo. Dá pra trocar quando quiser.'}catch(e){$('status').textContent='Não deu pra votar. Peça ao dono do site permissão para interagir.'}};$('votos').append(b)});
+
+(async()=>{
+  const c=window.claude;
+  db=c?await c.use('db'):null;
+  const user=c?await c.use('user'):null;
+  uid=db&&user?await user.id():null;
+  if(!db){$('status').textContent='A votação não funciona neste arquivo baixado.';return}
+  const erro=()=>{$('status').textContent='Não foi possível carregar. Abra a página de novo.'};
+  db.collection('votos').onSnapshot(s=>{votos=s.docs.map(d=>({id:d.id,op:d.data().op}));placar();$('status').textContent=uid?'Cada pessoa tem um voto.':'Entre na sua conta para votar.'},erro);
+})();
+
+const cv=$('c'),x=cv.getContext('2d');let f=[];
+function tam(){cv.width=innerWidth;cv.height=innerHeight}
+tam();addEventListener('resize',tam);
+function estoura(){
+  const px=Math.random()*cv.width,py=Math.random()*cv.height*.7,cor=['#e3b64a','#fff','#ffe9a8'][Math.random()*3|0];
+  for(let i=0;i<44;i++){const a=i/44*6.283,v=1+Math.random()*2.5;f.push({x:px,y:py,dx:Math.cos(a)*v,dy:Math.sin(a)*v,v:1,cor})}
+}
+function anima(){
+  x.globalCompositeOperation='destination-out';x.globalAlpha=1;x.fillStyle='rgba(0,0,0,.2)';x.fillRect(0,0,cv.width,cv.height);
+  x.globalCompositeOperation='source-over';
+  f=f.filter(p=>(p.v-=.013)>0);
+  for(const p of f){p.x+=p.dx;p.y+=p.dy;p.dx*=.98;p.dy=p.dy*.98+.03;x.globalAlpha=p.v;x.fillStyle=p.cor;x.fillRect(p.x,p.y,2.5,2.5)}
+  requestAnimationFrame(anima);
+}
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){estoura();setInterval(estoura,900);anima()}
+</script>
+</body>
+</html>
